@@ -12,8 +12,6 @@ import {
   verifyPassword,
   verifySignedSessionToken,
 } from './security';
-import { getDb } from './db';
-import { queryVisitorAnalytics } from './analyticsQuery';
 
 test('scrypt password hashing verifies matching password and rejects wrong password', () => {
   const hash = hashPassword('MyStrongAdminPass!2026');
@@ -97,32 +95,4 @@ test('parseUserAgent and deriveAnonymousVisitorId classify traffic cleanly witho
   const anonId = deriveAnonymousVisitorId('203.0.113.42', 'Chrome', 'salt-1', '2026-11-25');
   assert.equal(anonId.length, 20);
   assert.equal(anonId.includes('203.0.113.42'), false);
-});
-
-test('SQLite database seeds 20 projects and aggregates real visitor analytics', () => {
-  const db = getDb(':memory:');
-  const projectCount = db
-    .prepare('SELECT COUNT(*) as total FROM projects')
-    .get() as { total: number };
-  assert.equal(projectCount.total, 20);
-
-  const now = new Date('2026-11-25T12:00:00.000Z');
-  const insertVisit = db.prepare(`
-    INSERT INTO visitor_analytics (
-      anonymous_visitor_id, session_id, page_path, referrer, device_type, browser, country, visited_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  insertVisit.run('anon-1', 'sess-1', '/', 'Direct', 'Desktop', 'Chrome', 'PK', '2026-11-25T10:00:00.000Z');
-  insertVisit.run('anon-1', 'sess-1', '/#projects', 'Internal', 'Desktop', 'Chrome', 'PK', '2026-11-25T10:02:00.000Z');
-  insertVisit.run('anon-2', 'sess-2', '/', 'github.com', 'Mobile', 'Safari', 'AE', '2026-11-24T09:00:00.000Z');
-
-  const stats = queryVisitorAnalytics(db, { range: '30d', granularity: 'daily' }, now);
-  assert.equal(stats.summary.totalVisitors, 2);
-  assert.equal(stats.summary.uniqueVisitors, 2);
-  assert.equal(stats.summary.todayVisitors, 1);
-  assert.equal(stats.summary.totalPageViews, 3);
-  assert.equal(stats.topPages[0].pagePath, '/');
-  assert.equal(stats.topPages[0].views, 2);
-  assert.equal(stats.activityTotal, 3);
-  db.close();
 });

@@ -1,0 +1,233 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Portfolio Project",
+      "description": "A portfolio project displayed on the public site and managed in the private admin dashboard.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Display title of the portfolio project."
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "description": "URL-safe unique project slug."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1000,
+          "description": "Short summary shown on portfolio cards."
+        },
+        "overview": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Detailed overview shown inside the project preview modal."
+        },
+        "image_url": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional preview image URL (https://, http://, or /src/assets/)."
+        },
+        "live_url": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional live website URL (https:// or http://)."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Project category label."
+        },
+        "technologies": {
+          "type": "array",
+          "description": "Bounded list (max 12) of technology names used in the project."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Published", "Draft"],
+          "description": "Publication visibility state."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the project appears in the featured showcase row."
+        },
+        "display_order": {
+          "type": "integer",
+          "description": "Sort order index (0 to 9999)."
+        },
+        "mockup_variant": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Built-in preview mockup variant when no external image_url is provided."
+        },
+        "accent_tone": {
+          "type": "string",
+          "enum": ["olive", "charcoal", "sand", "stone"],
+          "description": "Editorial palette accent for generated mockups."
+        },
+        "is_demo": {
+          "type": "boolean",
+          "description": "Marks placeholder demo concepts clearly."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the administrator who created the project."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "title",
+        "slug",
+        "description",
+        "overview",
+        "image_url",
+        "live_url",
+        "category",
+        "technologies",
+        "status",
+        "featured",
+        "display_order",
+        "mockup_variant",
+        "accent_tone",
+        "is_demo",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VisitorEvent": {
+      "title": "Visitor Analytics Event",
+      "description": "Anonymous public page-view event recorded when a visitor opens the public portfolio.",
+      "type": "object",
+      "properties": {
+        "pagePath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Public route path visited (never /admin*)."
+        },
+        "referrer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Normalized referrer hostname or Direct."
+        },
+        "deviceType": {
+          "type": "string",
+          "enum": ["Desktop", "Mobile", "Tablet"],
+          "description": "Detected device category."
+        },
+        "browser": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Detected browser family."
+        },
+        "country": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Coarse timezone/region label without storing raw IP addresses."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Random client session identifier."
+        },
+        "visitedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the visit."
+        }
+      },
+      "required": [
+        "pagePath",
+        "referrer",
+        "deviceType",
+        "browser",
+        "country",
+        "sessionId",
+        "visitedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "Admin User",
+      "description": "Authorized administrator identity document.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Verified administrator email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Fixed admin role marker."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "CatalogMeta": {
+      "title": "Catalog Metadata",
+      "description": "Tracks whether initial portfolio project seeding has been committed by an admin.",
+      "type": "object",
+      "properties": {
+        "initialized": {
+          "type": "boolean",
+          "description": "True once the initial portfolio catalog has been seeded to Firestore."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["initialized", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Portfolio project documents. Publicly readable only when status == 'Published'; full CRUD restricted to verified admins."
+    },
+    "/visitor_analytics/{visitId}": {
+      "schema": { "$ref": "#/entities/VisitorEvent" },
+      "description": "Anonymous public visitor analytics events. Create-only for valid public visits; read/delete restricted to verified admins."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Verified administrator allowlist documents keyed by Firebase Auth UID."
+    },
+    "/meta/{metaId}": {
+      "schema": { "$ref": "#/entities/CatalogMeta" },
+      "description": "Portfolio catalog initialization metadata."
+    }
+  }
+}

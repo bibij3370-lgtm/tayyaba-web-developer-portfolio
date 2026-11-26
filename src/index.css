@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+:root {
+  --bg-cream: #f5f0e8;
+  --bg-linen: #ede7dc;
+  --bg-card: #fbf8f3;
+  --olive-primary: #6f7463;
+  --olive-deep: #4e5344;
+  --olive-dark: #3b3f33;
+  --gold-accent: #b79c66;
+  --gold-soft: #d5c39c;
+  --ink-primary: #262921;
+  --ink-secondary: #585c50;
+  --border-hairline: rgba(40, 43, 35, 0.12);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg-cream);
+  color: var(--ink-primary);
+  overflow-x: hidden;
+}
+
+.font-serif-display {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.font-sans-body {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.font-script {
+  font-family: 'Allura', cursive;
+}
+
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spinSlow 36s linear infinite;
+}

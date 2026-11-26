@@ -1,0 +1,185 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-Deny Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdminEmail() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'bibij3370@gmail.com' ||
+        request.auth.token.email == 'tk304105@gmail.com'
+      );
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        isBootstrappedAdminEmail() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprints
+    function isValidProject(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 100
+        && data.slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$')
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 1000
+        && data.overview is string && data.overview.size() <= 2000
+        && data.image_url is string && data.image_url.size() <= 500
+        && (data.image_url == '' || data.image_url.matches('^(https?://|/src/assets/|/assets/).*'))
+        && data.live_url is string && data.live_url.size() <= 500
+        && (data.live_url == '' || data.live_url.matches('^https?://.*'))
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 80
+        && data.technologies is list && data.technologies.size() >= 1 && data.technologies.size() <= 12
+        && data.technologies[0] is string && data.technologies[0].size() >= 1 && data.technologies[0].size() <= 60
+        && data.status in ['Published', 'Draft']
+        && data.featured is bool
+        && data.display_order is int && data.display_order >= 0 && data.display_order <= 9999
+        && data.mockup_variant is string && data.mockup_variant.size() >= 1 && data.mockup_variant.size() <= 40
+        && data.accent_tone in ['olive', 'charcoal', 'sand', 'stone']
+        && data.is_demo is bool
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasExactProjectKeys(data) {
+      let allowedKeys = [
+        'title', 'slug', 'description', 'overview', 'image_url', 'live_url',
+        'category', 'technologies', 'status', 'featured', 'display_order',
+        'mockup_variant', 'accent_tone', 'is_demo', 'ownerUid', 'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasAll(allowedKeys) && data.keys().hasOnly(allowedKeys);
+    }
+
+    function isValidVisitorEvent(data) {
+      let allowedKeys = [
+        'pagePath', 'referrer', 'deviceType', 'browser', 'country', 'sessionId', 'visitedAt'
+      ];
+      return data.keys().hasAll(allowedKeys) && data.keys().hasOnly(allowedKeys)
+        && data.pagePath is string && data.pagePath.size() >= 1 && data.pagePath.size() <= 120
+        && !data.pagePath.lower().matches('^/admin.*')
+        && data.referrer is string && data.referrer.size() >= 1 && data.referrer.size() <= 120
+        && data.deviceType in ['Desktop', 'Mobile', 'Tablet']
+        && data.browser is string && data.browser.size() >= 1 && data.browser.size() <= 40
+        && data.country is string && data.country.size() >= 1 && data.country.size() <= 60
+        && data.sessionId is string && data.sessionId.size() >= 8 && data.sessionId.size() <= 80
+        && data.sessionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.visitedAt == request.time;
+    }
+
+    function isValidAdminUser(data) {
+      let allowedKeys = ['email', 'role', 'createdAt'];
+      return data.keys().hasAll(allowedKeys) && data.keys().hasOnly(allowedKeys)
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && data.role == 'admin'
+        && data.createdAt == request.time;
+    }
+
+    function isValidCatalogMeta(data) {
+      let allowedKeys = ['initialized', 'updatedAt'];
+      return data.keys().hasAll(allowedKeys) && data.keys().hasOnly(allowedKeys)
+        && data.initialized is bool
+        && data.updatedAt == request.time;
+    }
+
+    // Collection: /projects/{projectId}
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (
+        (resource != null && existing().status == 'Published') || isAdmin()
+      );
+      allow list: if resource.data.status == 'Published' || isAdmin();
+
+      allow create: if isValidId(projectId)
+        && isAdmin()
+        && hasExactProjectKeys(incoming())
+        && isValidProject(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(projectId)
+        && isAdmin()
+        && hasExactProjectKeys(incoming())
+        && isValidProject(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'slug', 'description', 'overview', 'image_url', 'live_url',
+            'category', 'technologies', 'status', 'featured', 'display_order',
+            'mockup_variant', 'accent_tone', 'is_demo', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['featured', 'updatedAt'])
+        );
+
+      allow delete: if isValidId(projectId) && isAdmin();
+    }
+
+    // Collection: /visitor_analytics/{visitId}
+    match /visitor_analytics/{visitId} {
+      allow get: if isValidId(visitId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(visitId) && isValidVisitorEvent(incoming());
+      allow update: if false;
+      allow delete: if isValidId(visitId) && isAdmin();
+    }
+
+    // Collection: /admins/{adminUid}
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (
+        (isVerifiedUser() && request.auth.uid == adminUid) || isAdmin()
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid)
+        && isBootstrappedAdminEmail()
+        && request.auth.uid == adminUid
+        && isValidAdminUser(incoming())
+        && incoming().email == request.auth.token.email;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Collection: /meta/{metaId}
+    match /meta/{metaId} {
+      allow get: if isValidId(metaId);
+      allow list: if false;
+      allow create, update: if isValidId(metaId)
+        && isAdmin()
+        && isValidCatalogMeta(incoming());
+      allow delete: if false;
+    }
+
+    // Connectivity Probe Document (/test/connection)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+  }
+}
